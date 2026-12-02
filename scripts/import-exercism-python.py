@@ -8,13 +8,27 @@ Only introductions, instructions, starters, public examples and MIT notices are 
 import argparse
 import ast
 import json
+import io
 import re
 import runpy
 import subprocess
+import tokenize
 from pathlib import Path
 
 REVISION = "479f11b44b02337b0413e805b948491c2179615a"
 REPOSITORY = "https://github.com/exercism/python"
+# Concise Solve prompts authored for the Playground; Learn retains upstream material.
+SOLVE_SUMMARIES = {
+    "hello-world": "Change `hello()` so that it returns the exact string `Hello, World!`. Use Check to test your result.",
+    "guidos-gorgeous-lasagna": "Help prepare a lasagna by defining a constant and three functions.\n\n1. Set `EXPECTED_BAKE_TIME` to 40 minutes.\n2. `bake_time_remaining(elapsed_bake_time)`: return how many minutes of baking remain.\n3. `preparation_time_in_minutes(number_of_layers)`: use 2 minutes per layer.\n4. `elapsed_time_in_minutes(number_of_layers, elapsed_bake_time)`: return the total preparation and baking time so far.\n5. Add a docstring to each function.",
+    "currency-exchange": "Build a calculator for exchanging money. Complete the six starter functions.\n\n1. `exchange_money`: calculate foreign currency received at the exchange rate (domestic currency per foreign unit).\n2. `get_change`: return the unspent budget.\n3. `get_value_of_bills`: return the total value of the bills, excluding fractions.\n4. `get_number_of_bills`: return the number of whole bills available.\n5. `get_leftover_of_bills`: return the amount left after taking whole bills.\n6. `exchangeable_value`: adjust the rate for the percentage fee and return the maximum value in whole bills as an integer.",
+    "ghost-gobble-arcade-game": "Implement four game rules using Boolean values. Each function returns `True` or `False`.\n\n1. `eat_ghost`: the player has an active power pellet and touches a ghost.\n2. `score`: the player touches a pellet or a dot.\n3. `lose`: the player touches a ghost without an active power pellet.\n4. `win`: all dots have been eaten and the player has not lost.",
+    "meltdown-mitigation": "Complete three functions for the fictional reactor-control exercise.\n\n1. `is_criticality_balanced`: return whether all three temperature, neutron and combined thresholds in Learn are met.\n2. `reactor_efficiency`: classify the percentage of theoretical maximum power as `green`, `orange`, `red`, or `black` using the bands in Learn.\n3. `fail_safe`: compare the combined reading with the threshold; return `LOW`, `NORMAL` (within 10%, inclusive), or `DANGER`.\n\nRefer to Learn for the exact cutoffs.",
+    "black-jack": "Complete the six card-scoring functions. Cards are strings; face cards are worth 10 and aces ordinarily start at 1.\n\n1. `value_of_card`: return a card's numerical value.\n2. `higher_card`: return the higher card, or both cards as a tuple in input order if tied.\n3. `value_of_ace`: choose 1 or 11 for a new ace without going over 21; use 1 if an ace is already present.\n4. `is_blackjack`: check for an ace and a ten-value card.\n5. `can_split_pairs`: check if the cards have equal value.\n6. `can_double_down`: check if the starting total is 9, 10, or 11.",
+    "little-sisters-vocab": "Complete the four vocabulary functions using string operations.\n\n1. `add_prefix_un`: add `un` to the beginning of a word.\n2. `make_word_groups`: apply the first list item as a prefix to the remaining words, returning the prefix and all prefixed words separated by ` :: `.\n3. `remove_suffix_ness`: remove `ness`, restoring a final `i` to `y` where required.\n4. `adjective_to_verb`: extract the word at the specified index from the sentence and add `en`.",
+    "card-games": "Complete seven functions using lists of round numbers or card values.\n\n1. `get_rounds`: return the current round and next two rounds as a list.\n2. `concatenate_rounds`: combine the lists in order.\n3. `list_contains_round`: return whether a round is present.\n4. `card_average`: return the average value of the hand.\n5. `approx_average_is_average`: check whether either the first/last average or middle card equals the true average (hands have odd length).\n6. `average_even_is_average_odd`: compare the averages at even and odd indexes.\n7. `maybe_double_last`: double the last card if it is a Jack (11), then return the hand."
+}
+
 # Curated public examples use the existing Playground Python literal-return contract.
 # Each required function is represented; this is not the full upstream test suite.
 PILOT = [
@@ -108,6 +122,34 @@ def normalize_markdown(text):
     return text.strip()
 
 
+def starter_folds(starter):
+    """Zero-based inclusive line ranges for documentation, never executable code."""
+    tree = ast.parse(starter)
+    ranges = []
+    lines = starter.splitlines()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and ast.get_docstring(node, clean=False) is not None:
+            doc = node.body[0]
+            if (doc.lineno < doc.end_lineno
+                    and not lines[doc.lineno - 1].encode()[:doc.col_offset].strip()
+                    and not lines[doc.end_lineno - 1].encode()[doc.end_col_offset:].strip()):
+                ranges.append({"start": doc.lineno - 1, "end": doc.end_lineno - 1})
+    comments = []
+    for token in tokenize.generate_tokens(io.StringIO(starter).readline):
+        if token.type == tokenize.COMMENT and not token.line[:token.start[1]].strip():
+            # Keep actionable TODO lines visible, even when followed by commentary.
+            if not re.match(r"#\s*TODO\b", token.string, flags=re.I):
+                comments.append(token.start[0] - 1)
+    run = []
+    for line in comments + [-2]:
+        if run and line != run[-1] + 1:
+            if len(run) > 1:
+                ranges.append({"start": run[0], "end": run[-1]})
+            run = []
+        run.append(line)
+    return sorted(ranges, key=lambda item: item["start"])
+
+
 def import_pilot(upstream):
     actual = subprocess.check_output(["git", "-C", str(upstream), "rev-parse", "HEAD"], text=True).strip()
     if actual != REVISION:
@@ -155,6 +197,8 @@ def import_pilot(upstream):
             "languages": ["python"],
             "mode": "function",
             "starter": starter,
+            "starterFolds": starter_folds(starter),
+            "solve": SOLVE_SUMMARIES[slug],
             "cases": [{"call": call, "expected": expected} for call, expected in cases],
             "instructions": instructions,
             "introduction": introduction,

@@ -11,3 +11,6 @@ This is an optional, practice-only import into the isolated Playground integrati
 - Never publish reference implementations or private tests. The source is public, including the original solutions; future graded assessments require independent hidden tests and an approved server-side contract.
 - Written instructions/introductions and starters are imported, with formatting and Hello World submission-language adaptations. No videos, thumbnails or externally embedded media are copied. Original lesson links are supplemental; the pilot runs without contacting Exercism at student runtime.
 - New activities award zero points and are excluded from existing required-course progress. Publishing is a separate, reviewed action.
+
+
+The catalog also includes a concise Playground-authored `solve` prompt and `starterFolds` (zero-based inclusive documentation line ranges). Learn retains the full reviewed introduction and instructions. Folding is visual only; the original Python starter and public examples are unchanged.
