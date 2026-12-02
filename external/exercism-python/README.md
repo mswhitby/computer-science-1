@@ -14,3 +14,5 @@ This is an optional, practice-only import into the isolated Playground integrati
 
 
 The catalog also includes a concise Playground-authored `solve` prompt and `starterFolds` (zero-based inclusive documentation line ranges). Learn retains the full reviewed introduction and instructions. Folding is visual only; the original Python starter and public examples are unchanged.
+
+Solve presents the original pre-task instructions followed by the authored task checklist, including explicit parameter names and meanings. The full original license is still included in distribution metadata; the isolated integration publishes a central, linked third-party licensing page.
